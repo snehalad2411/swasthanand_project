@@ -1,5 +1,10 @@
 import React, { createContext, useState, type ReactNode } from 'react';
 import { API_BASE_URL } from '../config/api';
+// Mock auth for frontend-only testing. Enable by setting VITE_USE_MOCK_AUTH=true in .env
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore
+import * as MockAuth from '../mocks/mockAuth';
+const USE_MOCK = (import.meta.env.VITE_USE_MOCK_AUTH === 'true');
 
 const SESSION_KEY = 'swasthanand_auth_v1';
 const SESSION_DURATION = 60 * 60 * 1000; // 1 Hour
@@ -101,6 +106,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   });
 
   const checkPhone = async (phone: string) => {
+    if (USE_MOCK) {
+      return MockAuth.checkPhone(phone);
+    }
     try {
       const response = await fetchWithTimeout(`${API_BASE_URL}/api/auth/check-phone/${phone}`);
       if (!response.ok) return false;
@@ -123,7 +131,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const sendOtp = async (phone: string) => {
+    if (USE_MOCK) {
+      try {
+        const res = await MockAuth.requestOtp(phone);
+        return { success: res.success, isRegistered: res.isRegistered };
+      } catch (err: any) {
+        return { success: false, isRegistered: false, error: 'Mock OTP failed' };
+      }
+    }
     try {
+      const isRegistered = await checkPhone(phone);
       const response = await fetchWithTimeout(
         `${API_BASE_URL}/api/auth/request-otp`,
         {
@@ -134,7 +151,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         15000  // OTP via Twilio takes longer — 15s timeout
       );
       const data = await response.json();
-      return { success: data.success, isRegistered: false };
+      return { success: data.success, isRegistered };
     } catch (err: any) {
       console.error('Send OTP error:', err);
       if (err?.name === 'AbortError') {
@@ -145,6 +162,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const verifyOtp = async (phone: string, otp: string) => {
+    if (USE_MOCK) {
+      try {
+        const res = await MockAuth.verifyOtp(phone, otp);
+        if (res.success) {
+          if (res.isRegistered && res.user) {
+            saveUserSession(res.user);
+            return { success: true, isRegistered: true };
+          }
+          return { success: true, isRegistered: false };
+        }
+        return { success: false, isRegistered: false };
+      } catch (err: any) {
+        return { success: false, isRegistered: false };
+      }
+    }
     try {
       const response = await fetchWithTimeout(
         `${API_BASE_URL}/api/auth/verify-otp`,
@@ -174,6 +206,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const register = async (data: RegisterData) => {
+    if (USE_MOCK) {
+      try {
+        const res = await MockAuth.register(data as any);
+        if (res.success && res.user) {
+          saveUserSession(res.user);
+          return true;
+        }
+        return false;
+      } catch (err: any) {
+        return false;
+      }
+    }
     try {
       const response = await fetchWithTimeout(
         `${API_BASE_URL}/api/auth/register`,
@@ -204,6 +248,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const login = async (phone: string, password: string) => {
+    if (USE_MOCK) {
+      try {
+        const res = await MockAuth.login(phone, password);
+        if (res.success && res.user) {
+          saveUserSession(res.user);
+          return true;
+        }
+        return false;
+      } catch (err: any) {
+        return false;
+      }
+    }
     try {
       const response = await fetchWithTimeout(
         `${API_BASE_URL}/api/auth/login`,

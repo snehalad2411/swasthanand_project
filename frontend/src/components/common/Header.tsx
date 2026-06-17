@@ -3,7 +3,6 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCart } from '../../context/CartContext';
 import React, { useState } from 'react';
 import ProfileModal from '../auth/ProfileModal';
-import AdminDashboard from '../admin/AdminDashboard';
 import { Link } from 'react-router-dom';
 
 interface HeaderProps {
@@ -17,7 +16,6 @@ const Header: React.FC<HeaderProps> = ({ onOpenCart, onOpenLogin, onOpenRegister
   const { user, logout, isAuthenticated } = useAuth();
   const { totalItems } = useCart();
   const [profileOpen, setProfileOpen] = useState<{ isOpen: boolean; tab: 'info' | 'addresses' | 'cart' | 'orders' }>({ isOpen: false, tab: 'info' });
-  const [adminOpen, setAdminOpen] = useState(false);
 
   return (
     <>
@@ -49,7 +47,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenCart, onOpenLogin, onOpenRegister
             Contact Us
             <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-emerald-500 group-hover:w-full transition-all duration-300"></span>
           </Link>
-          {isAuthenticated && (user?.role === 'DEALER' || user?.role === 'ADMIN') && (
+          {isAuthenticated && user?.role === 'DEALER' && (
             <Link to="/dealer" className="text-amber-600 hover:text-amber-700 font-extrabold transition-all relative group flex items-center gap-1">
               Dealer Portal
               <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-amber-600 group-hover:w-full transition-all duration-300"></span>
@@ -77,7 +75,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenCart, onOpenLogin, onOpenRegister
 
           {isAuthenticated ? (
             <div className="flex items-center gap-1 md:gap-2 pl-2 md:pl-4 border-l border-slate-200">
-              {isAuthenticated && (user?.role === 'DEALER' || user?.role === 'ADMIN') && (
+              {isAuthenticated && user?.role === 'DEALER' && (
                 <Link 
                   to="/dealer" 
                   className="p-1 md:p-2 text-amber-600 hover:bg-amber-50 rounded-full transition-all flex items-center"
@@ -136,14 +134,13 @@ const Header: React.FC<HeaderProps> = ({ onOpenCart, onOpenLogin, onOpenRegister
                 className="flex items-center gap-1.5 py-2 px-3 md:px-4 rounded-full border-2 border-amber-500 text-amber-700 text-xs md:text-sm font-black hover:bg-amber-50/50 transition-all cursor-pointer shadow-sm"
               >
                 <ShieldAlert size={14} className="text-amber-600" />
-                <span>Dealer/Admin</span>
+                <span>Dealer</span>
               </button>
             </div>
           )}
         </div>
       </header>
       <ProfileModal isOpen={profileOpen.isOpen} onClose={() => setProfileOpen({ ...profileOpen, isOpen: false })} initialTab={profileOpen.tab} />
-      <AdminDashboard isOpen={adminOpen} onClose={() => setAdminOpen(false)} />
     </>
   );
 };

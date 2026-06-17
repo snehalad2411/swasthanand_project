@@ -138,15 +138,21 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, initialMode = 
       return;
     }
 
-    // Otherwise standard login flow (User or Dealer)
+    // Otherwise enforce OTP-based login for all users (Dealer or User)
     setIsLoading(true);
     setError('');
     try {
       const registered = await checkPhone(phone);
       if (registered) {
-        setStep(4); // Go to password login
+        const result = await sendOtp(phone);
+        if (result.success) {
+          setStep(2);
+          setTimer(30);
+        } else {
+          setError(result.error || 'Failed to send OTP. Please try again.');
+        }
       } else {
-        setError('This phone number is not registered. Please switch to the Register tab above to sign up.');
+        setError('This phone number is not registered. Please switch to the Register tab to sign up.');
       }
     } catch (err: any) {
       console.error('Login Step 1 Error:', err);
@@ -302,7 +308,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, initialMode = 
                       mode === 'dealer' ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-400 hover:text-slate-600'
                     }`}
                   >
-                    Dealer & Admin
+                    Dealer
                   </button>
                 </div>
               )}
@@ -311,7 +317,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, initialMode = 
                 <h2 className="text-3xl font-black text-slate-900 tracking-tight leading-tight mb-2">
                   {step === 1 && mode === 'login' && 'User Sign In'}
                   {step === 1 && mode === 'register' && 'New Registration'}
-                  {step === 1 && mode === 'dealer' && 'Dealer / Admin Access'}
+                  {step === 1 && mode === 'dealer' && 'Dealer Access'}
                   {step === 2 && 'Verify Code'}
                   {step === 3 && 'Create Profile'}
                   {step === 4 && 'Enter Password'}

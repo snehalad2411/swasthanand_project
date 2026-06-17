@@ -12,7 +12,6 @@ import ContactPage from './components/pages/ContactPage';
 import RecommendationPage from './components/pages/RecommendationPage';
 import TraceabilityPage from './components/pages/TraceabilityPage';
 import HowItWorksPage from './components/pages/HowItWorksPage';
-import AdminDashboard from './components/admin/AdminDashboard';
 
 // Dealer console components
 import DealerLayout from './components/dealer/DealerLayout';
@@ -124,7 +123,7 @@ function App() {
           <Route path="/traceability" element={<TraceabilityPage />} />
           <Route path="/traceability/:batchId" element={<TraceabilityPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />
-          <Route path="/admin" element={<AdminDashboard />} />
+          {/* Admin section removed - dealer portal remains */}
         </Routes>
       </main>
 
