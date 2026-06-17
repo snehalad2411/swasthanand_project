@@ -15,7 +15,7 @@ const ProductCard: React.FC<ProductProps> = (props) => {
   const [added, setAdded] = React.useState(false);
 
   const handleAdd = () => {
-    addToCart({ id, name, price });
+    addToCart({ id, name, price, image });
     setAdded(true);
     setTimeout(() => setAdded(false), 2000);
   };

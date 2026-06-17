@@ -1,9 +1,11 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShieldCheck, Leaf, Droplets, Truck, WifiOff, RefreshCw } from 'lucide-react';
+import { ShieldCheck, Leaf, Droplets, Truck, WifiOff, RefreshCw, Filter } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import ProductCard from '../products/ProductCard';
+import { ProductCardSkeleton } from '../ui/Skeleton';
+import { DebouncedSearch } from '../ui/DebouncedSearch';
 import SwasthAdviser from '../home/SwasthAdviser';
 import { useProducts } from '../../context/ProductContext';
 
@@ -31,7 +33,12 @@ const HomePage: React.FC<HomePageProps> = ({
 }) => {
   const navigate = useNavigate();
   const [highlightedProductId, setHighlightedProductId] = React.useState<string | null>(null);
-  const { isOffline, lastSynced, refreshProducts } = useProducts();
+  const { isOffline, lastSynced, refreshProducts, isLoading } = useProducts();
+
+  // Advanced Filters State
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [maxPrice, setMaxPrice] = React.useState<number>(5000);
+  const [showFilters, setShowFilters] = React.useState(false);
 
   const handleProductSelect = (productId: string) => {
     console.log('Selecting product:', productId);
@@ -65,11 +72,15 @@ const HomePage: React.FC<HomePageProps> = ({
     }
   };
 
-  const filteredProducts = Array.isArray(products)
-    ? (selectedCategory === 'All' 
-        ? products 
-        : products.filter(p => p.category === selectedCategory))
-    : [];
+  const filteredProducts = React.useMemo(() => {
+    if (!Array.isArray(products)) return [];
+    return products.filter(p => {
+      const categoryMatch = selectedCategory === 'All' || p.category === selectedCategory;
+      const searchMatch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
+      const priceMatch = p.price <= maxPrice;
+      return categoryMatch && searchMatch && priceMatch;
+    });
+  }, [products, selectedCategory, searchQuery, maxPrice]);
 
   return (
     <>
@@ -296,33 +307,104 @@ const HomePage: React.FC<HomePageProps> = ({
 
       {/* Product Grid Section */}
       <section id="marketplace" className="max-w-7xl mx-auto px-6 pb-40 scroll-mt-32">
-        <div className="flex flex-col md:flex-row justify-between items-end mb-16 gap-6">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-12 gap-6">
           <div>
             <h2 className="text-4xl font-extrabold text-slate-900 mb-2">Our Bestsellers</h2>
             <p className="text-slate-500 font-medium text-lg">Curated directly from our certified farming partners.</p>
           </div>
-          <div className="flex gap-4">
-            {categories.map((cat) => (
-              <button 
-                key={cat} 
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-6 py-2.5 rounded-full font-bold text-sm transition-all ${selectedCategory === cat ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-100' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'}`}
-              >
-                {cat}
-              </button>
-            ))}
+          <div className="flex flex-col sm:flex-row gap-4 items-center">
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className={`flex items-center gap-2 px-6 py-2.5 rounded-full font-bold text-sm transition-all ${showFilters ? 'bg-emerald-500 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'}`}
+            >
+              <Filter size={16} /> Filters
+            </button>
           </div>
         </div>
+
+        <AnimatePresence>
+          {showFilters && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="overflow-hidden mb-12"
+            >
+              <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col md:flex-row gap-8 items-start md:items-center">
+                <div className="w-full md:w-1/3">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 block">Search</label>
+                  <DebouncedSearch value={searchQuery} onChange={setSearchQuery} placeholder="Search products..." />
+                </div>
+                
+                <div className="w-full md:w-1/3">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 flex justify-between">
+                    <span>Max Price</span>
+                    <span className="text-emerald-600">₹{maxPrice}</span>
+                  </label>
+                  <input
+                    type="range"
+                    min="100"
+                    max="5000"
+                    step="100"
+                    value={maxPrice}
+                    onChange={(e) => setMaxPrice(Number(e.target.value))}
+                    className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-500"
+                  />
+                  <div className="flex justify-between text-xs text-slate-400 mt-2 font-medium">
+                    <span>₹100</span>
+                    <span>₹5000+</span>
+                  </div>
+                </div>
+
+                <div className="w-full md:w-1/3 flex flex-col gap-2">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-widest block">Categories</label>
+                  <div className="flex flex-wrap gap-2">
+                    {categories.map((cat) => (
+                      <button 
+                        key={cat} 
+                        onClick={() => setSelectedCategory(cat)}
+                        className={`px-4 py-1.5 rounded-full font-bold text-xs transition-all ${selectedCategory === cat ? 'bg-emerald-500 text-white shadow-md shadow-emerald-100' : 'bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-600'}`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {filteredProducts.map((product) => (
-            <ProductCard 
-              key={product.id} 
-              {...product} 
-              onTrace={handleTraceOpen} 
-              isHighlighted={highlightedProductId === product.id}
-            />
-          ))}
+          {isLoading ? (
+            // Show 8 skeletons while loading
+            Array.from({ length: 8 }).map((_, idx) => (
+              <ProductCardSkeleton key={`skeleton-${idx}`} />
+            ))
+          ) : filteredProducts.length > 0 ? (
+            filteredProducts.map((product) => (
+              <ProductCard 
+                key={product.id} 
+                {...product} 
+                onTrace={handleTraceOpen} 
+                isHighlighted={highlightedProductId === product.id}
+              />
+            ))
+          ) : (
+            <div className="col-span-full py-20 text-center flex flex-col items-center justify-center bg-slate-50 border border-slate-100 rounded-3xl border-dashed">
+              <div className="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center text-slate-300 mb-6">
+                <Leaf size={40} />
+              </div>
+              <h3 className="text-xl font-bold text-slate-800 mb-2">No products found</h3>
+              <p className="text-slate-500 font-medium">Try adjusting your filters or search query.</p>
+              <button 
+                onClick={() => setSelectedCategory('All')} 
+                className="mt-6 px-6 py-2 bg-white border border-slate-200 text-slate-600 font-bold rounded-full hover:border-emerald-500 hover:text-emerald-600 transition-colors"
+              >
+                Clear Filters
+              </button>
+            </div>
+          )}
         </div>
       </section>
     </>

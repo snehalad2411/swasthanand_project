@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { API_BASE_URL } from '../../config/api';
 import { X, MapPin, CreditCard, ShieldCheck, CheckCircle2, ChevronRight, Loader2, Edit3, Save, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../hooks/useAuth';
+import { mockStore } from '../../lib/mockData';
+import toast from 'react-hot-toast';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -21,37 +22,12 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
     user?.addresses.findIndex(a => a.isDefault) !== -1 ? user?.addresses.findIndex(a => a.isDefault) : 0
   );
 
-  const [systemConfig, setSystemConfig] = useState<{ razorpayEnabled: boolean; activeProfile: string }>({
-    razorpayEnabled: true,
-    activeProfile: 'dev'
-  });
-  const [paymentMethod, setPaymentMethod] = useState<'CARD' | 'COD'>('CARD');
+  // Mock config — always use COD + optional Razorpay UI
+  const [systemConfig] = useState({ razorpayEnabled: false, activeProfile: 'mock' });
+
+  const [paymentMethod, setPaymentMethod] = useState<'CARD' | 'COD'>('COD');
   const [paymentError, setPaymentError] = useState<string | null>(null);
-
-  const showPaymentError = (message: string) => {
-    setPaymentError(message);
-    setTimeout(() => setPaymentError(null), 8000);
-  };
-
-  React.useEffect(() => {
-    const fetchConfig = async () => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/system/config`);
-        const data = await response.json();
-        setSystemConfig(data);
-        if (!data.razorpayEnabled) {
-          setPaymentMethod('COD');
-        }
-      } catch (err) {
-        console.error('Failed to fetch system config:', err);
-      }
-    };
-    if (isOpen) {
-      fetchConfig();
-    }
-  }, [isOpen]);
-
-  const [manualAddress, setManualAddress] = useState('Plot 42, Green Avenue, Kothrud, Pune, Maharashtra - 411038');
+  const [manualAddress, setManualAddress] = useState('');
   const [isEditingAddress, setIsEditingAddress] = useState(false);
 
   const selectedAddress = user?.addresses[selectedAddressIndex!] || null;
@@ -61,148 +37,40 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
 
   const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
-  const handleRazorpayPayment = async () => {
-    setIsLoading(true);
-
-    // 15-second timeout for backend order creation
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => {
-      controller.abort();
-    }, 15000);
-
-    try {
-      // 1. Create order on backend to get Order ID
-      const response = await fetch(`${API_BASE_URL}/api/payment/create-order`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: totalPrice }),
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        throw new Error(`Backend error: ${response.status} ${response.statusText}`);
-      }
-
-      const order = await response.json();
-
-      // 2. Open Razorpay Modal — loading spinner ends here, Razorpay handles the rest
-      const options = {
-        key: 'rzp_test_placeholder_id',
-        amount: order.amount,
-        currency: order.currency,
-        name: "Swasthanand",
-        description: "Pure & Authentic Marketplace",
-        image: "/logo.png",
-        order_id: order.id,
-        handler: async (response: any) => {
-          setIsLoading(true); // Re-enable while verifying
-          // 3. Verify Signature on Backend
-          const verifyRes = await fetch(`${API_BASE_URL}/api/payment/verify`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature
-            })
-          });
-
-          const verifyData = await verifyRes.json();
-          if (verifyData.status === 'success') {
-            // 4. Create actual order in database
-            await fetch(`${API_BASE_URL}/api/orders`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                user: { id: user?.id },
-                totalAmount: totalPrice,
-                status: 'PAID',
-                razorpayOrderId: response.razorpay_order_id
-              })
-            });
-
-            clearCart();
-            setIsLoading(false);
-            setStep(3);
-          } else {
-            alert('Payment verification failed. Please contact support.');
-            setIsLoading(false);
-          }
-        },
-        modal: {
-          ondismiss: () => {
-            // User closed the Razorpay modal without paying
-            setIsLoading(false);
-          }
-        },
-        prefill: {
-          name: user?.name,
-          contact: user?.phone
-        },
-        theme: {
-          color: "#10b981"
-        }
-      };
-
-      const rzp = new Razorpay(options);
-      rzp.open();
-      setIsLoading(false); // Stop spinner once Razorpay modal is open
-    } catch (err: any) {
-      clearTimeout(timeoutId);
-      console.error('Razorpay process failed:', err);
-      setIsLoading(false);
-      setPaymentMethod('COD');
-      if (err.name === 'AbortError') {
-        showPaymentError("Online payment is currently unavailable. We've switched you to Cash on Delivery — please place your order using that option.");
-      } else {
-        showPaymentError('Unable to connect to the payment gateway. Please use Cash on Delivery for now.');
-      }
-    }
+  const handleRazorpayPayment = () => {
+    // Razorpay disabled in frontend-only mode — fall through to COD
+    toast('Online payment not available in demo mode. Using Cash on Delivery.');
+    setPaymentMethod('COD');
   };
 
-  const handleNextStep = async () => {
+  const handleNextStep = () => {
     if (step === 1) {
       if (!selectedAddress && !manualAddress) {
-        alert('Please provide a delivery address');
+        toast.error('Please provide a delivery address');
         return;
       }
       setIsEditingAddress(false);
       setStep(2);
-    }
-    else if (step === 2) {
-      if (paymentMethod === 'CARD') {
-        handleRazorpayPayment();
-      } else {
-        // Cash on Delivery
-        setIsLoading(true);
-        try {
-          const orderData = {
-            user: { id: user?.id },
-            totalAmount: totalPrice,
-            status: 'PENDING',
-            razorpayOrderId: 'COD_' + Date.now()
-          };
-
-          const response = await fetch(`${API_BASE_URL}/api/orders`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(orderData)
-          });
-
-          if (response.ok) {
-            clearCart();
-            setIsLoading(false);
-            setStep(3);
-          } else {
-            throw new Error('Failed to create order');
-          }
-        } catch (err) {
-          console.error('Order creation failed:', err);
-          setIsLoading(false);
-          alert('Failed to place order.');
-        }
-      }
+    } else if (step === 2) {
+      // Create mock order
+      setIsLoading(true);
+      const newOrder = {
+        id: `ord-uuid-${Date.now()}-mock`,
+        userId: user?.id || 'guest',
+        user: { name: user?.name || 'Guest', phone: user?.phone || '' },
+        status: 'PENDING' as const,
+        totalAmount: totalPrice,
+        createdAt: new Date().toISOString(),
+        razorpayOrderId: `COD_${Date.now()}`,
+        items: cart.map(i => ({ productName: i.name, qty: i.quantity, price: i.price })),
+      };
+      mockStore.addOrder(newOrder);
+      setTimeout(() => {
+        clearCart();
+        setIsLoading(false);
+        setStep(3);
+        toast.success('Order placed successfully!');
+      }, 600);
     }
   };
 

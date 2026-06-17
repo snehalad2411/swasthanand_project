@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -23,13 +23,30 @@ import { useAuth } from '../../hooks/useAuth';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const DealerLayout: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, isAuthenticated } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedWarehouse, setSelectedWarehouse] = useState('Satara Agri-Coop Center');
   const [warehouseDropOpen, setWarehouseDropOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+
+  // Security check: DEALER role ONLY. Admins have their own separate portal.
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate('/');
+    } else if (user?.role === 'ADMIN') {
+      // Admins have their own separate portal
+      navigate('/admin');
+    } else if (user?.role !== 'DEALER') {
+      // Regular customers go back to shop
+      navigate('/');
+    }
+  }, [isAuthenticated, user, navigate]);
+
+  if (!user || user.role !== 'DEALER') {
+    return null;
+  }
 
   const warehouses = [
     'Satara Agri-Coop Center',
@@ -194,7 +211,9 @@ const DealerLayout: React.FC = () => {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[9px] font-black text-emerald-400/70 uppercase tracking-[0.12em]">Authorized Dealer</p>
-              <p className="text-xs font-extrabold text-white truncate">{user?.name || 'Swasthanand Dealer'}</p>
+              <p className="text-xs font-extrabold text-white truncate">
+                {user?.name?.includes('Admin') ? 'Swasthanand Dealer' : (user?.name || 'Swasthanand Dealer')}
+              </p>
             </div>
             <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
               <Shield size={12} className="text-emerald-400" />
@@ -305,7 +324,9 @@ const DealerLayout: React.FC = () => {
               <Activity size={14} className="text-emerald-400" />
               <span className="text-[9px] font-black text-emerald-400 uppercase tracking-[0.15em]">B2B Dashboard</span>
             </div>
-            <h1 className="text-xl font-black text-white">Welcome back, <span className="text-transparent bg-clip-text" style={{ backgroundImage: 'linear-gradient(135deg,#10B981,#34d399)' }}>{user?.name || 'Partner'}</span></h1>
+            <h1 className="text-xl font-black text-white">Welcome back, <span className="text-transparent bg-clip-text" style={{ backgroundImage: 'linear-gradient(135deg,#10B981,#34d399)' }}>
+              {user?.name?.includes('Admin') ? 'Swasthanand Dealer' : (user?.name || 'Partner')}
+            </span></h1>
           </div>
 
           <div className="flex items-center gap-3">

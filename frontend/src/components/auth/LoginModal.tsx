@@ -1,8 +1,15 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { API_BASE_URL } from '../../config/api';
-import { X, Phone, ShieldCheck, Loader2, ArrowRight, ShieldAlert, KeyRound } from 'lucide-react';
+import { X, ShieldAlert } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
+
+// Step Components
+import { PhoneStep } from './steps/PhoneStep';
+import { OtpStep } from './steps/OtpStep';
+import { PasswordStep } from './steps/PasswordStep';
+import { RegistrationStep } from './steps/RegistrationStep';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -212,20 +219,15 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, initialMode = 
     }
   };
 
-  const handleCompleteRegistration = async () => {
-    if (!registrationData.name || !registrationData.password || !registrationData.confirmPassword || !registrationData.pincode || !registrationData.state || !registrationData.district || !registrationData.village || !registrationData.landMark) {
-      setError('All fields are mandatory.');
-      return;
-    }
-    if (registrationData.password !== registrationData.confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
+  const handleCompleteRegistration = async (finalData: any) => {
     setIsLoading(true);
     setError('');
-    const success = await register({ ...registrationData, phone });
+    
+    const success = await register(finalData);
     setIsLoading(false);
+    
     if (success) {
+      toast.success('Registration successful!');
       onClose();
     } else {
       setError('Registration failed. Please try again.');
@@ -235,24 +237,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, initialMode = 
   const handleRegistrationChange = (field: keyof typeof registrationData, value: string) => {
     setRegistrationData(prev => ({ ...prev, [field]: value }));
   };
-
-  const handleOtpChange = (index: number, value: string) => {
-    if (isNaN(Number(value))) return;
-    const newOtp = [...otp];
-    newOtp[index] = value.slice(-1);
-    setOtp(newOtp);
-    if (value && index < 5) {
-      const nextInput = document.getElementById(`otp-${index + 1}`);
-      nextInput?.focus();
-    }
-  };
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      const prevInput = document.getElementById(`otp-${index - 1}`);
-      prevInput?.focus();
-    }
-  };
+  // ── Handlers previously here are now passed down or managed above ──
 
   return (
     <AnimatePresence>
@@ -337,170 +322,49 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, initialMode = 
 
               <AnimatePresence mode="wait">
                 {step === 1 && (
-                  <motion.div key="phone" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
-                    <div className="relative group">
-                      <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
-                        <Phone size={18} className="text-slate-400 group-focus-within:text-emerald-500 transition-colors" />
-                      </div>
-                      <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                        placeholder="10-digit Mobile Number"
-                        onKeyDown={e => e.key === 'Enter' && handleActionFirstStep()}
-                        className="w-full bg-slate-50 border-2 border-transparent focus:border-emerald-500/20 focus:bg-white p-5 pl-12 rounded-2xl text-lg font-bold transition-all focus:outline-none"
-                      />
-                    </div>
-                    <button onClick={handleActionFirstStep} disabled={isLoading} className="w-full btn-premium py-4 rounded-[20px] text-base font-bold shadow-lg shadow-emerald-100 disabled:opacity-70 flex items-center justify-center gap-2">
-                      {isLoading ? <Loader2 size={20} className="animate-spin" /> : mode === 'register' ? 'Register Now' : 'Continue'}
-                      {!isLoading && <ArrowRight size={18} />}
-                    </button>
-                    {/* Quick switch hint */}
-                    <p className="text-center text-xs text-slate-400 font-medium">
-                      {mode === 'login' ? (
-                        <>New user?{' '}<button onClick={() => { setMode('register'); setError(''); }} className="text-emerald-600 font-black hover:underline">Register an account</button></>
-                      ) : mode === 'register' ? (
-                        <>Already registered?{' '}<button onClick={() => { setMode('login'); setError(''); }} className="text-emerald-600 font-black hover:underline">Login instead</button></>
-                      ) : (
-                        <>Standard User?{' '}<button onClick={() => { setMode('login'); setError(''); }} className="text-emerald-600 font-black hover:underline">Return to User Login</button></>
-                      )}
-                    </p>
-                  </motion.div>
+                  <PhoneStep 
+                    phone={phone} 
+                    setPhone={setPhone} 
+                    mode={mode} 
+                    setMode={setMode} 
+                    isLoading={isLoading} 
+                    setError={setError} 
+                    onContinue={handleActionFirstStep} 
+                  />
                 )}
 
                 {step === 2 && (
-                  <motion.div key="otp" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
-                    <div className="flex justify-between gap-1.5">
-                      {otp.map((digit, index) => (
-                        <input key={index} id={`otp-${index}`} type="text" maxLength={1} value={digit}
-                          onChange={(e) => handleOtpChange(index, e.target.value)} onKeyDown={(e) => handleKeyDown(index, e)}
-                          className="w-12 h-14 bg-slate-50 border-2 border-transparent focus:border-emerald-500/20 focus:bg-white text-center text-2xl font-black rounded-xl transition-all focus:outline-none"
-                        />
-                      ))}
-                    </div>
-                    <div className="flex flex-col gap-3">
-                      <button onClick={handleVerifyOtp} disabled={isLoading} className="w-full btn-premium py-4 rounded-[20px] text-base font-bold shadow-lg shadow-emerald-100 disabled:opacity-70 flex items-center justify-center gap-2">
-                        {isLoading ? <Loader2 size={20} className="animate-spin" /> : 'Confirm Identity'}
-                      </button>
-                      <div className="text-center">
-                        <button
-                          onClick={handleSendOtp}
-                          disabled={timer > 0 || isLoading}
-                          className="text-emerald-600 font-bold hover:underline disabled:text-slate-400 text-xs"
-                        >
-                          {timer > 0 ? `Resend OTP in ${timer}s` : 'Resend OTP'}
-                        </button>
-                      </div>
-                    </div>
-                  </motion.div>
+                  <OtpStep 
+                    otp={otp} 
+                    setOtp={setOtp} 
+                    isLoading={isLoading} 
+                    timer={timer} 
+                    onVerify={handleVerifyOtp} 
+                    onResend={handleSendOtp} 
+                  />
                 )}
 
                 {step === 3 && (
-                  <motion.div key="register" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-3.5">
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Password *</label>
-                      <input type="password" placeholder="Create a password" value={registrationData.password} onChange={e => handleRegistrationChange('password', e.target.value)}
-                        className="w-full bg-slate-50 p-3.5 rounded-xl text-sm focus:outline-emerald-500 font-medium" required />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Confirm Password *</label>
-                      <div className="relative">
-                        <input type="password" placeholder="Repeat your password" value={registrationData.confirmPassword} onChange={e => handleRegistrationChange('confirmPassword', e.target.value)}
-                          className={`w-full bg-slate-50 p-3.5 rounded-xl text-sm focus:outline-emerald-500 font-medium transition-all ${registrationData.password && registrationData.confirmPassword && registrationData.password === registrationData.confirmPassword ? 'ring-2 ring-emerald-500 bg-emerald-50/50' : ''}`} required />
-                        {registrationData.password && registrationData.confirmPassword && registrationData.password === registrationData.confirmPassword && (
-                          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute right-4 top-1/2 -translate-y-1/2 text-emerald-600">
-                            <ShieldCheck size={20} />
-                          </motion.div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Full Name *</label>
-                      <input type="text" placeholder="e.g. John Doe" value={registrationData.name} onChange={e => handleRegistrationChange('name', e.target.value)}
-                        className="w-full bg-slate-50 p-3.5 rounded-xl text-sm focus:outline-emerald-500 font-medium" required />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">PIN Code *</label>
-                      <div className="relative group">
-                        <input type="text" placeholder="6 Digit Code" maxLength={6} value={registrationData.pincode} onChange={e => handleRegistrationChange('pincode', e.target.value.replace(/\D/g, ''))}
-                          className="w-full bg-slate-50 p-3.5 rounded-xl text-sm focus:outline-emerald-500 font-medium border-b-2 border-emerald-500/20" required />
-                        {isLoading && <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 animate-spin text-emerald-500" size={16} />}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">State *</label>
-                        <select value={registrationData.state} onChange={e => handleRegistrationChange('state', e.target.value)} className="w-full bg-slate-50 p-3.5 rounded-xl text-sm font-medium outline-none border-0 ring-0" required>
-                          <option value="">State</option>
-                          {states.map(s => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">District *</label>
-                        <select value={registrationData.district} onChange={e => handleRegistrationChange('district', e.target.value)} className="w-full bg-slate-50 p-3.5 rounded-xl text-sm font-medium outline-none border-0 ring-0" required>
-                          <option value="">District</option>
-                          {districts.map(d => <option key={d} value={d}>{d}</option>)}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Village/Locality *</label>
-                      <div className="relative">
-                        {villages.length > 0 ? (
-                          <select value={registrationData.village} onChange={e => handleRegistrationChange('village', e.target.value)} className="w-full bg-emerald-50/50 p-3.5 rounded-xl text-sm font-bold outline-emerald-500 border-2 border-emerald-500/20" required>
-                            <option value="">Select Locality</option>
-                            {villages.map(v => <option key={v} value={v}>{v}</option>)}
-                          </select>
-                        ) : (
-                          <input type="text" placeholder="Enter Village / Area" value={registrationData.village} onChange={e => handleRegistrationChange('village', e.target.value)}
-                            className="w-full bg-slate-50 p-3.5 rounded-xl text-sm focus:outline-emerald-500 font-medium" required />
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Landmark *</label>
-                      <input type="text" placeholder="e.g. Near Main Temple" value={registrationData.landMark} onChange={e => handleRegistrationChange('landMark', e.target.value)}
-                        className="w-full bg-slate-50 p-3.5 rounded-xl text-sm focus:outline-emerald-500 font-medium" required />
-                    </div>
-
-                    <div className="pt-3 flex flex-col gap-3">
-                      <button onClick={handleCompleteRegistration} disabled={isLoading} className="w-full btn-premium py-4 rounded-[20px] text-base font-bold shadow-lg shadow-emerald-100">
-                        {isLoading ? <Loader2 className="animate-spin inline mr-2" /> : 'Complete Registration'}
-                      </button>
-                      <p className="text-center text-xs font-medium text-slate-400">
-                        Already have an account? <button onClick={() => setStep(1)} className="text-emerald-600 font-black hover:underline ml-1">Login</button>
-                      </p>
-                    </div>
-                  </motion.div>
+                  <RegistrationStep 
+                    initialData={registrationData} 
+                    states={states} 
+                    districts={districts} 
+                    villages={villages} 
+                    isLoading={isLoading} 
+                    onRegister={(data) => handleCompleteRegistration({...data, phone, role: mode === 'dealer' ? 'DEALER' : 'CUSTOMER', addresses: [{ label: 'Home', pincode: data.pincode, state: data.state, district: data.district, village: data.village, landMark: data.landMark || '', isDefault: true }]})}
+                    onGoToLogin={() => setStep(1)} 
+                    onPincodeChange={(pincode) => handleRegistrationChange('pincode', pincode)}
+                  />
                 )}
 
                 {step === 4 && (
-                  <motion.div key="password-login" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Password</label>
-                      <div className="relative group">
-                        <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
-                          <KeyRound size={18} className="text-slate-400" />
-                        </div>
-                        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Enter your password"
-                          className="w-full bg-slate-50 border-2 border-transparent focus:border-emerald-500/20 focus:bg-white p-5 pl-12 rounded-2xl text-lg font-bold transition-all focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-3">
-                      <button onClick={handlePasswordLogin} disabled={isLoading} className="w-full btn-premium py-4 rounded-[20px] text-base font-bold shadow-lg shadow-emerald-100 disabled:opacity-70 flex items-center justify-center gap-2">
-                        {isLoading ? <Loader2 size={20} className="animate-spin" /> : 'Sign In'}
-                        {!isLoading && <ArrowRight size={18} />}
-                      </button>
-                      <button onClick={() => setStep(1)} className="text-slate-400 font-bold hover:text-emerald-600 transition-colors text-xs">
-                        Change Mobile Number
-                      </button>
-                    </div>
-                  </motion.div>
+                  <PasswordStep 
+                    password={password} 
+                    setPassword={setPassword} 
+                    isLoading={isLoading} 
+                    onLogin={handlePasswordLogin} 
+                    onChangeMobile={() => setStep(1)} 
+                  />
                 )}
               </AnimatePresence>
             </div>

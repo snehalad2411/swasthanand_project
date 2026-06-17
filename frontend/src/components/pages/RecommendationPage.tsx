@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import { API_BASE_URL } from '../../config/api';
+import toast from 'react-hot-toast';
 
 interface RecommendedProduct {
   id: string;
@@ -98,7 +99,7 @@ const RecommendationPage: React.FC = () => {
       setStep(4);
     } catch (error) {
       console.error('Error fetching recommendations:', error);
-      alert('Failed to get recommendations. Please ensure the backend is running.');
+      toast.error('Failed to get recommendations. Please ensure the backend is running.');
     } finally {
       setLoading(false);
     }

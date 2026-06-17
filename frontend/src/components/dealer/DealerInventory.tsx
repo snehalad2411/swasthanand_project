@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { API_BASE_URL } from '../../config/api';
+import { useProducts } from '../../context/ProductContext';
+import { mockStore } from '../../lib/mockData';
 import { Package, Search, Plus, Minus, Loader2, CheckCircle2, AlertCircle, RefreshCw, TrendingUp, ArrowUpRight, Download } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -8,46 +9,26 @@ interface Product { id: string; name: string; sku: string; price: number; catego
 
 const DealerInventory: React.FC = () => {
   const { warehouse } = useOutletContext<{ warehouse: string }>();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { products: ctxProducts, updateProduct, refreshProducts } = useProducts();
+  const products = ctxProducts.map(p => ({ ...p, stock: (p.stock ?? 100) }));
+  const [loading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'success' | 'error'>('idle');
 
-  const fetchProducts = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/api/products`);
-      if (res.ok) {
-        const data = await res.json();
-        setProducts(data.map((p: any) => ({ ...p, stock: p.stock ?? 100 })));
-      }
-    } catch (err) { console.error(err); }
-    finally { setLoading(false); }
-  };
+  const fetchProducts = () => refreshProducts();
 
-  useEffect(() => { fetchProducts(); }, []);
-
-  const handleStockAdjust = async (productId: string, increment: boolean, amount = 1) => {
+  const handleStockAdjust = (productId: string, increment: boolean, amount = 1) => {
     const product = products.find(p => p.id === productId);
     if (!product) return;
-    const newStock = increment ? product.stock + amount : Math.max(0, product.stock - amount);
+    const newStock = increment ? (product.stock || 0) + amount : Math.max(0, (product.stock || 0) - amount);
     if (newStock === product.stock) return;
-    setProducts(prev => prev.map(p => p.id === productId ? { ...p, stock: newStock } : p));
-    setSyncStatus('syncing'); setUpdatingId(productId);
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/products/${productId}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...product, stock: newStock })
-      });
-      if (!res.ok) throw new Error('Sync failed');
-      setSyncStatus('success'); setTimeout(() => setSyncStatus('idle'), 2000);
-    } catch {
-      setSyncStatus('error');
-      setProducts(prev => prev.map(p => p.id === productId ? { ...p, stock: product.stock } : p));
-      setTimeout(() => setSyncStatus('idle'), 3000);
-    } finally { setUpdatingId(null); }
+    setUpdatingId(productId);
+    setSyncStatus('syncing');
+    mockStore.updateProduct(productId, { stock: newStock });
+    updateProduct(productId, { stock: newStock });
+    setTimeout(() => { setSyncStatus('success'); setUpdatingId(null); setTimeout(() => setSyncStatus('idle'), 2000); }, 300);
   };
 
   const categories = ['All', ...Array.from(new Set(products.map(p => p.category).filter(Boolean)))];

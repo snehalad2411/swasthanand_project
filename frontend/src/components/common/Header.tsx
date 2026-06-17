@@ -1,10 +1,11 @@
-import { Search, ShoppingCart, User as UserIcon, LogOut, UserPlus, ShieldAlert } from 'lucide-react';
+import { Search, ShoppingCart, User as UserIcon, LogOut, UserPlus, Shield, ChevronDown } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useCart } from '../../context/CartContext';
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import ProfileModal from '../auth/ProfileModal';
-import AdminDashboard from '../admin/AdminDashboard';
 import { Link } from 'react-router-dom';
+import { ThemeToggle } from '../ui/ThemeToggle';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface HeaderProps {
   onOpenCart: () => void;
@@ -17,7 +18,27 @@ const Header: React.FC<HeaderProps> = ({ onOpenCart, onOpenLogin, onOpenRegister
   const { user, logout, isAuthenticated } = useAuth();
   const { totalItems } = useCart();
   const [profileOpen, setProfileOpen] = useState<{ isOpen: boolean; tab: 'info' | 'addresses' | 'cart' | 'orders' }>({ isOpen: false, tab: 'info' });
-  const [adminOpen, setAdminOpen] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   return (
     <>
@@ -49,7 +70,14 @@ const Header: React.FC<HeaderProps> = ({ onOpenCart, onOpenLogin, onOpenRegister
             Contact Us
             <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-emerald-500 group-hover:w-full transition-all duration-300"></span>
           </Link>
-          {isAuthenticated && (user?.role === 'DEALER' || user?.role === 'ADMIN') && (
+          {isAuthenticated && user?.role === 'ADMIN' && (
+            <Link to="/admin" className="text-indigo-600 hover:text-indigo-700 font-extrabold transition-all relative group flex items-center gap-1">
+              Admin Portal
+              <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-indigo-600 group-hover:w-full transition-all duration-300"></span>
+            </Link>
+          )}
+          {/* Dealer-only nav link — ADMIN does NOT see this */}
+          {isAuthenticated && user?.role === 'DEALER' && (
             <Link to="/dealer" className="text-amber-600 hover:text-amber-700 font-extrabold transition-all relative group flex items-center gap-1">
               Dealer Portal
               <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-amber-600 group-hover:w-full transition-all duration-300"></span>
@@ -58,6 +86,8 @@ const Header: React.FC<HeaderProps> = ({ onOpenCart, onOpenLogin, onOpenRegister
         </div>
 
         <div className="flex items-center gap-1 md:gap-3">
+          <ThemeToggle />
+          
           {!isAuthenticated && (
             <button className="p-2 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 rounded-full transition-colors hidden lg:block">
               <Search size={20} />
@@ -77,7 +107,17 @@ const Header: React.FC<HeaderProps> = ({ onOpenCart, onOpenLogin, onOpenRegister
 
           {isAuthenticated ? (
             <div className="flex items-center gap-1 md:gap-2 pl-2 md:pl-4 border-l border-slate-200">
-              {isAuthenticated && (user?.role === 'DEALER' || user?.role === 'ADMIN') && (
+              {isAuthenticated && user?.role === 'ADMIN' && (
+                <Link 
+                  to="/admin" 
+                  className="p-1 md:p-2 text-indigo-600 hover:bg-indigo-50 rounded-full transition-all flex items-center mr-1"
+                  title="Admin Portal"
+                >
+                  <span className="text-[9px] font-black uppercase px-2 py-0.5 bg-indigo-100 rounded text-indigo-800">Admin</span>
+                </Link>
+              )}
+              {/* Dealer badge — DEALER only, not shown to ADMIN */}
+              {isAuthenticated && user?.role === 'DEALER' && (
                 <Link 
                   to="/dealer" 
                   className="p-1 md:p-2 text-amber-600 hover:bg-amber-50 rounded-full transition-all flex items-center"
@@ -111,39 +151,96 @@ const Header: React.FC<HeaderProps> = ({ onOpenCart, onOpenLogin, onOpenRegister
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 md:gap-2.5">
-              {/* Separate Register Button */}
+            <div className="relative" ref={dropdownRef}>
               <button
-                onClick={onOpenRegister}
-                className="flex items-center gap-1.5 py-2 px-3 md:px-4 rounded-full border-2 border-emerald-500 text-emerald-600 text-xs md:text-sm font-black hover:bg-emerald-50 transition-all cursor-pointer shadow-sm"
+                onClick={() => setDropdownOpen(!dropdownOpen)}
+                className="flex items-center gap-2 py-2 px-4 rounded-full border border-emerald-500/20 hover:border-emerald-500/50 text-slate-700 hover:text-emerald-700 bg-white hover:bg-emerald-50/30 text-xs md:text-sm font-black transition-all duration-300 shadow-sm active:scale-95 group cursor-pointer"
+                aria-expanded={dropdownOpen}
+                aria-haspopup="true"
               >
-                <UserPlus size={15} />
-                <span>Register</span>
+                <UserIcon size={16} className="text-slate-400 group-hover:text-emerald-600 transition-colors" />
+                <span>Account</span>
+                <ChevronDown size={14} className={`text-slate-400 group-hover:text-emerald-600 transition-transform duration-300 ${dropdownOpen ? 'rotate-180' : ''}`} />
               </button>
 
-              {/* Separate User Login Button */}
-              <button
-                onClick={onOpenLogin}
-                className="btn-premium group py-2 px-3 md:px-5 scale-90 md:scale-100 flex items-center gap-1.5"
-              >
-                <UserIcon size={15} className="group-hover:animate-pulse" />
-                <span className="text-xs md:text-sm">User Login</span>
-              </button>
+              <AnimatePresence>
+                {dropdownOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                    className="absolute right-0 mt-2 w-56 bg-white border border-emerald-500/10 rounded-[20px] shadow-xl shadow-emerald-950/5 overflow-hidden z-50 py-2 origin-top-right"
+                  >
+                    <div className="px-4 py-2 border-b border-slate-50">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Welcome to Swasthanand</p>
+                    </div>
 
-              {/* Separate Dealer/Admin Login Button */}
-              <button
-                onClick={onOpenDealerLogin}
-                className="flex items-center gap-1.5 py-2 px-3 md:px-4 rounded-full border-2 border-amber-500 text-amber-700 text-xs md:text-sm font-black hover:bg-amber-50/50 transition-all cursor-pointer shadow-sm"
-              >
-                <ShieldAlert size={14} className="text-amber-600" />
-                <span>Dealer/Admin</span>
-              </button>
+                    <button
+                      onClick={() => {
+                        onOpenRegister();
+                        setDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-left text-xs font-bold text-slate-700 hover:text-emerald-700 hover:bg-emerald-50/40 transition-colors group"
+                    >
+                      <UserPlus size={15} className="text-slate-400 group-hover:text-emerald-600 transition-colors" />
+                      <div>
+                        <span className="block font-black text-[13px]">Register</span>
+                        <span className="block text-[9px] font-medium text-slate-400 group-hover:text-slate-500">Create a new customer account</span>
+                      </div>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        onOpenLogin();
+                        setDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-left text-xs font-bold text-slate-700 hover:text-emerald-700 hover:bg-emerald-50/40 transition-colors group"
+                    >
+                      <UserIcon size={15} className="text-slate-400 group-hover:text-emerald-600 transition-colors" />
+                      <div>
+                        <span className="block font-black text-[13px]">User Login</span>
+                        <span className="block text-[9px] font-medium text-slate-400 group-hover:text-slate-500">Sign in to buy organic products</span>
+                      </div>
+                    </button>
+
+                    <div className="h-px bg-slate-100 my-1" />
+
+                    <button
+                      onClick={() => {
+                        onOpenDealerLogin();
+                        setDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-left text-xs font-bold text-slate-700 hover:text-amber-700 hover:bg-amber-50/20 transition-colors group"
+                    >
+                      <Shield size={14} className="text-slate-400 group-hover:text-amber-600 transition-colors" />
+                      <div>
+                        <span className="block font-black text-[13px]">Dealer Login</span>
+                        <span className="block text-[9px] font-medium text-slate-400 group-hover:text-slate-500">Access your dealer inventory</span>
+                      </div>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        onOpenDealerLogin();
+                        setDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-left text-xs font-bold text-slate-700 hover:text-indigo-700 hover:bg-indigo-50/20 transition-colors group"
+                    >
+                      <Shield size={14} className="text-slate-400 group-hover:text-indigo-600 transition-colors" />
+                      <div>
+                        <span className="block font-black text-[13px]">Admin Login</span>
+                        <span className="block text-[9px] font-medium text-slate-400 group-hover:text-slate-500">Central HQ command console</span>
+                      </div>
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
         </div>
       </header>
       <ProfileModal isOpen={profileOpen.isOpen} onClose={() => setProfileOpen({ ...profileOpen, isOpen: false })} initialTab={profileOpen.tab} />
-      <AdminDashboard isOpen={adminOpen} onClose={() => setAdminOpen(false)} />
     </>
   );
 };

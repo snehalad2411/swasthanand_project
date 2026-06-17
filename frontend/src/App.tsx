@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense, lazy } from 'react';
+import { Navigate } from 'react-router-dom';
 import Header from './components/common/Header';
 import CartDrawer from './components/cart/CartDrawer';
 import CheckoutModal from './components/checkout/CheckoutModal';
@@ -6,22 +7,37 @@ import LoginModal from './components/auth/LoginModal';
 import TraceOriginModal from './components/traceability/TraceOriginModal';
 import { useAuth } from './hooks/useAuth';
 import { useProducts } from './context/ProductContext';
-import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
-import HomePage from './components/pages/HomePage';
-import ContactPage from './components/pages/ContactPage';
-import RecommendationPage from './components/pages/RecommendationPage';
-import TraceabilityPage from './components/pages/TraceabilityPage';
-import HowItWorksPage from './components/pages/HowItWorksPage';
-import AdminDashboard from './components/admin/AdminDashboard';
+import { Routes, Route, useLocation } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
 
-// Dealer console components
-import DealerLayout from './components/dealer/DealerLayout';
-import DealerDashboard from './components/dealer/DealerDashboard';
-import DealerInventory from './components/dealer/DealerInventory';
-import DealerOrders from './components/dealer/DealerOrders';
-import DealerTrace from './components/dealer/DealerTrace';
+// ─── Lazy loaded public pages ─────────────────────────────────────────────────
+const HomePage = lazy(() => import('./components/pages/HomePage'));
+const ContactPage = lazy(() => import('./components/pages/ContactPage'));
+const RecommendationPage = lazy(() => import('./components/pages/RecommendationPage'));
+const TraceabilityPage = lazy(() => import('./components/pages/TraceabilityPage'));
+const HowItWorksPage = lazy(() => import('./components/pages/HowItWorksPage'));
+const NotFoundPage = lazy(() => import('./components/pages/NotFoundPage'));
 
+// ─── Lazy loaded Admin portal ─────────────────────────────────────────────────
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
+const AdminOverview = lazy(() => import('./components/admin/AdminOverview'));
+const AdminUsers = lazy(() => import('./components/admin/AdminUsers'));
+const AdminOrders = lazy(() => import('./components/admin/AdminOrders'));
+const AdminProducts = lazy(() => import('./components/admin/AdminProducts'));
 
+// ─── Lazy loaded Dealer portal ────────────────────────────────────────────────
+const DealerLayout = lazy(() => import('./components/dealer/DealerLayout'));
+const DealerDashboard = lazy(() => import('./components/dealer/DealerDashboard'));
+const DealerInventory = lazy(() => import('./components/dealer/DealerInventory'));
+const DealerOrders = lazy(() => import('./components/dealer/DealerOrders'));
+const DealerTrace = lazy(() => import('./components/dealer/DealerTrace'));
+
+// ─── Page loading spinner (Suspense fallback) ─────────────────────────────────
+const PageLoader = () => (
+  <div className="min-h-screen flex items-center justify-center bg-slate-50">
+    <div className="w-12 h-12 border-4 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin" />
+  </div>
+);
 
 function App() {
   const { isAuthenticated, user } = useAuth();
@@ -32,7 +48,6 @@ function App() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [loginModalMode, setLoginModalMode] = useState<'login' | 'register' | 'dealer'>('login');
   const location = useLocation();
-  const navigate = useNavigate();
 
   const [traceData, setTraceData] = useState<{ isOpen: boolean; product: any | null }>({ isOpen: false, product: null });
 
@@ -41,12 +56,53 @@ function App() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
-  // Redirect to dealer portal on login — only if not already on a dealer page
-  useEffect(() => {
-    if (isAuthenticated && user?.role === 'DEALER' && !location.pathname.startsWith('/dealer')) {
-      navigate('/dealer');
-    }
-  }, [isAuthenticated, user, navigate, location.pathname]);
+  const isDealerRoute = location.pathname.startsWith('/dealer');
+  const isAdminRoute = location.pathname.startsWith('/admin');
+
+  // ── Synchronous role-based guards ──────────────────────────────────────────
+  // Redirect Admin/Dealer users away from the public site immediately at render
+  // time — not in a useEffect — so they never see a flash of the wrong UI.
+  if (isAuthenticated && user?.role === 'ADMIN' && !isAdminRoute) {
+    return <Navigate to="/admin" replace />;
+  }
+  if (isAuthenticated && user?.role === 'DEALER' && !isDealerRoute) {
+    return <Navigate to="/dealer" replace />;
+  }
+
+  // ── Admin Portal — completely standalone (no public shell) ──────────────────
+  if (isAdminRoute) {
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminOverview />} />
+            <Route path="users" element={<AdminUsers />} />
+            <Route path="orders" element={<AdminOrders />} />
+            <Route path="products" element={<AdminProducts />} />
+            <Route path="inventory" element={<Navigate to="/admin/products" replace />} />
+            <Route path="*" element={<Navigate to="/admin" replace />} />
+          </Route>
+        </Routes>
+      </Suspense>
+    );
+  }
+
+  // ── Dealer Portal — completely standalone (no public shell) ─────────────────
+  if (isDealerRoute) {
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/dealer" element={<DealerLayout />}>
+            <Route index element={<DealerDashboard />} />
+            <Route path="inventory" element={<DealerInventory />} />
+            <Route path="orders" element={<DealerOrders />} />
+            <Route path="trace" element={<DealerTrace />} />
+            <Route path="*" element={<Navigate to="/dealer" replace />} />
+          </Route>
+        </Routes>
+      </Suspense>
+    );
+  }
 
   const handleCheckoutToggle = () => {
     setIsCartOpen(false);
@@ -62,25 +118,10 @@ function App() {
     setTraceData({ isOpen: true, product });
   };
 
-  const isDealerRoute = location.pathname.startsWith('/dealer');
-
-  // Dealer routes render completely standalone — no public shell wrapper
-  if (isDealerRoute) {
-    return (
-      <Routes>
-        <Route path="/dealer" element={<DealerLayout />}>
-          <Route index element={<DealerDashboard />} />
-          <Route path="inventory" element={<DealerInventory />} />
-          <Route path="orders" element={<DealerOrders />} />
-          <Route path="trace" element={<DealerTrace />} />
-        </Route>
-      </Routes>
-    );
-  }
-
-  // Public site shell
+  // ── Public Site Shell ───────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-slate-50 selection:bg-emerald-100 selection:text-emerald-900">
+      <Toaster position="top-center" toastOptions={{ duration: 4000, style: { fontWeight: 'bold' } }} />
       <Header
         onOpenCart={() => setIsCartOpen(true)}
         onOpenLogin={() => { setLoginModalMode('login'); setIsLoginOpen(true); }}
@@ -108,24 +149,26 @@ function App() {
         product={traceData.product}
       />
 
-      <main>
-        <Routes>
-          <Route path="/" element={
-            <HomePage
-              products={products}
-              categories={categories}
-              selectedCategory={selectedCategory}
-              setSelectedCategory={setSelectedCategory}
-              handleTraceOpen={handleTraceOpen}
-            />
-          } />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/recommend" element={<RecommendationPage />} />
-          <Route path="/traceability" element={<TraceabilityPage />} />
-          <Route path="/traceability/:batchId" element={<TraceabilityPage />} />
-          <Route path="/how-it-works" element={<HowItWorksPage />} />
-          <Route path="/admin" element={<AdminDashboard />} />
-        </Routes>
+      <main className="pt-20 pb-0">
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/" element={
+              <HomePage
+                products={products}
+                categories={categories}
+                selectedCategory={selectedCategory}
+                setSelectedCategory={setSelectedCategory}
+                handleTraceOpen={handleTraceOpen}
+              />
+            } />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/recommend" element={<RecommendationPage />} />
+            <Route path="/traceability" element={<TraceabilityPage />} />
+            <Route path="/traceability/:batchId" element={<TraceabilityPage />} />
+            <Route path="/how-it-works" element={<HowItWorksPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
       </main>
 
       <footer className="bg-slate-900 text-white py-24 px-6 border-t border-slate-800">

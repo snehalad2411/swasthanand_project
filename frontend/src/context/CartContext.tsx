@@ -1,16 +1,18 @@
 import React, { createContext, useContext, useState, type ReactNode } from 'react';
 
-interface CartItem {
+export interface CartItem {
   id: string;
   name: string;
   price: number;
   quantity: number;
+  image?: string;
 }
 
 interface CartContextType {
   cart: CartItem[];
-  addToCart: (product: { id: string, name: string, price: number }) => void;
+  addToCart: (product: { id: string, name: string, price: number, image?: string }) => void;
   removeFromCart: (productId: string) => void;
+  decrementQuantity: (productId: string) => void;
   clearCart: () => void;
   totalItems: number;
 }
@@ -20,7 +22,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [cart, setCart] = useState<CartItem[]>([]);
 
-  const addToCart = (product: { id: string, name: string, price: number }) => {
+  const addToCart = (product: { id: string, name: string, price: number, image?: string }) => {
     setCart(prev => {
       const existing = prev.find(item => item.id === product.id);
       if (existing) {
@@ -34,6 +36,16 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setCart(prev => prev.filter(item => item.id !== productId));
   };
 
+  const decrementQuantity = (productId: string) => {
+    setCart(prev => {
+      const existing = prev.find(item => item.id === productId);
+      if (existing && existing.quantity > 1) {
+        return prev.map(item => item.id === productId ? { ...item, quantity: item.quantity - 1 } : item);
+      }
+      return prev.filter(item => item.id !== productId);
+    });
+  };
+
   const clearCart = () => {
     setCart([]);
   };
@@ -41,7 +53,7 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <CartContext.Provider value={{ cart, addToCart, removeFromCart, clearCart, totalItems }}>
+    <CartContext.Provider value={{ cart, addToCart, removeFromCart, decrementQuantity, clearCart, totalItems }}>
       {children}
     </CartContext.Provider>
   );

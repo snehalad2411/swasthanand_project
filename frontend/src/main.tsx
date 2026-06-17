@@ -5,20 +5,26 @@ import App from './App.tsx'
 
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
-import { ProductProvider } from './context/ProductContext'
+import { ProductProvider } from './context/ProductContext';
+import { ThemeProvider } from './context/ThemeContext';
 
 import { BrowserRouter } from 'react-router-dom';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
       <AuthProvider>
-        <ProductProvider>
-          <CartProvider>
-            <App />
-          </CartProvider>
-        </ProductProvider>
+        <ThemeProvider>
+          <ProductProvider>
+            <CartProvider>
+              <App />
+            </CartProvider>
+          </ProductProvider>
+        </ThemeProvider>
       </AuthProvider>
-    </BrowserRouter>
+      </BrowserRouter>
+    </ErrorBoundary>
   </StrictMode>,
 )

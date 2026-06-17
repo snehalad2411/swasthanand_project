@@ -48,23 +48,24 @@ public class DataInitializer implements CommandLineRunner {
             }
 
             // 1. Initialize Admin & Dealer Users
-            String adminPhone = "92849939947";
+            String adminPhone = "9284993994";
             User existingAdmin = userService.findByPhone(adminPhone).orElse(null);
             if (existingAdmin == null) {
                 User admin = User.builder()
                         .phone(adminPhone)
-                        .password(passwordEncoder.encode("admin123"))
+                        .password(passwordEncoder.encode("Admin@2024"))
                         .name("Swasthanand Admin")
                         .role(User.Role.ADMIN)
                         .addresses(new ArrayList<>())
                         .build();
                 userService.registerUser(admin);
-                logger.info(">> SUCCESS: Admin User created (Phone: " + adminPhone + ", Pass: admin123)");
+                logger.info(">> SUCCESS: Admin User created (Phone: " + adminPhone + ", Pass: Admin@2024)");
             } else {
-                existingAdmin.setPassword(passwordEncoder.encode("admin123"));
+                existingAdmin.setPassword(passwordEncoder.encode("Admin@2024"));
                 existingAdmin.setRole(User.Role.ADMIN);
+                existingAdmin.setName("Swasthanand Admin");
                 userService.updateUser(existingAdmin);
-                logger.info(">> SUCCESS: Admin User updated (Phone: " + adminPhone + ")");
+                logger.info(">> SUCCESS: Admin User updated (Phone: " + adminPhone + ", Pass: Admin@2024)");
             }
 
             String dealerPhone = "9284939947";
@@ -72,18 +73,19 @@ public class DataInitializer implements CommandLineRunner {
             if (existingDealer == null) {
                 User dealer = User.builder()
                         .phone(dealerPhone)
-                        .password(passwordEncoder.encode("admin123"))
+                        .password(passwordEncoder.encode("Dealer@2024"))
                         .name("Swasthanand Dealer")
                         .role(User.Role.DEALER)
                         .addresses(new ArrayList<>())
                         .build();
                 userService.registerUser(dealer);
-                logger.info(">> SUCCESS: Dealer User created (Phone: " + dealerPhone + ", Pass: admin123)");
+                logger.info(">> SUCCESS: Dealer User created (Phone: " + dealerPhone + ", Pass: Dealer@2024)");
             } else {
-                existingDealer.setPassword(passwordEncoder.encode("admin123"));
+                existingDealer.setPassword(passwordEncoder.encode("Dealer@2024"));
                 existingDealer.setRole(User.Role.DEALER);
+                existingDealer.setName("Swasthanand Dealer");
                 userService.updateUser(existingDealer);
-                logger.info(">> SUCCESS: Dealer User updated (Phone: " + dealerPhone + ")");
+                logger.info(">> SUCCESS: Dealer User updated (Phone: " + dealerPhone + ", Pass: Dealer@2024)");
             }
 
             User user9876 = userService.findByPhone("9876543210").orElse(null);

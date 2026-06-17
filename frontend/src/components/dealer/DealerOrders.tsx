@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { API_BASE_URL } from '../../config/api';
+import { mockStore } from '../../lib/mockData';
 import { TrendingUp, Search, Truck, CheckCircle2, ChevronDown, ChevronUp, ArrowRight, ShieldAlert, Loader2, Calendar, XCircle, Package } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -34,28 +34,28 @@ const DealerOrders: React.FC = () => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const fetchOrders = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/api/orders`);
-      if (res.ok) {
-        const data = await res.json();
-        setOrders(data?.length > 0 ? data : MOCK_ORDERS);
-      } else { setOrders(MOCK_ORDERS); }
-    } catch { setOrders(MOCK_ORDERS); }
-    finally { setLoading(false); }
+  const fetchOrders = () => {
+    setLoading(true);
+    // Use mockStore orders (mapped to dealer order format)
+    const storeOrders = mockStore.getOrders().map(o => ({
+      id: o.id,
+      user: o.user || { id: o.userId, name: 'Customer', phone: '9999999999' },
+      totalAmount: o.totalAmount,
+      status: o.status,
+      razorpayOrderId: o.razorpayOrderId || 'COD',
+      createdAt: o.createdAt,
+    }));
+    setOrders(storeOrders.length > 0 ? storeOrders : MOCK_ORDERS);
+    setLoading(false);
   };
 
   useEffect(() => { fetchOrders(); }, []);
 
-  const handleUpdateStatus = async (orderId: string, nextStatus: string) => {
+  const handleUpdateStatus = (orderId: string, nextStatus: string) => {
     setUpdatingId(orderId);
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/orders/${orderId}/status?status=${nextStatus}`, { method: 'PUT' });
-      if (res.ok) { const u = await res.json(); setOrders(p => p.map(o => o.id === orderId ? u : o)); }
-      else { setOrders(p => p.map(o => o.id === orderId ? { ...o, status: nextStatus } : o)); }
-    } catch { setOrders(p => p.map(o => o.id === orderId ? { ...o, status: nextStatus } : o)); }
-    finally { setUpdatingId(null); }
+    mockStore.updateOrderStatus(orderId, nextStatus as any);
+    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: nextStatus } : o));
+    setUpdatingId(null);
   };
 
   const getStepIndex = (s: string) => { const i = ORDER_STEPS.indexOf(s.toUpperCase()); return i >= 0 ? i : 0; };
