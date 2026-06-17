@@ -127,6 +127,11 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, initialMode = 
         const result = await sendOtp(phone);
         if (result.success) {
           setStep(2);
+          // Auto-fill and auto-verify OTP during frontend mock testing
+          if (import.meta.env.VITE_USE_MOCK_AUTH === 'true') {
+            setOtp(['1','2','3','4','5','6']);
+            setTimeout(() => { handleVerifyOtp(); }, 400);
+          }
         } else {
           setError(result.error || 'Failed to send OTP. Please try again.');
         }
@@ -148,6 +153,10 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, initialMode = 
         if (result.success) {
           setStep(2);
           setTimer(30);
+          if (import.meta.env.VITE_USE_MOCK_AUTH === 'true') {
+            setOtp(['1','2','3','4','5','6']);
+            setTimeout(() => { handleVerifyOtp(); }, 400);
+          }
         } else {
           setError(result.error || 'Failed to send OTP. Please try again.');
         }

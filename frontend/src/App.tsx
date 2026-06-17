@@ -20,6 +20,10 @@ import DealerInventory from './components/dealer/DealerInventory';
 import DealerOrders from './components/dealer/DealerOrders';
 import DealerTrace from './components/dealer/DealerTrace';
 
+// Admin console
+import AdminLayout from './components/admin/AdminLayout';
+import AdminDashboard from './components/admin/AdminDashboard';
+
 
 
 function App() {
@@ -62,8 +66,9 @@ function App() {
   };
 
   const isDealerRoute = location.pathname.startsWith('/dealer');
+  const isAdminRoute = location.pathname.startsWith('/admin');
 
-  // Dealer routes render completely standalone — no public shell wrapper
+  // Dealer or Admin routes render standalone — no public shell wrapper
   if (isDealerRoute) {
     return (
       <Routes>
@@ -72,6 +77,16 @@ function App() {
           <Route path="inventory" element={<DealerInventory />} />
           <Route path="orders" element={<DealerOrders />} />
           <Route path="trace" element={<DealerTrace />} />
+        </Route>
+      </Routes>
+    );
+  }
+
+  if (isAdminRoute) {
+    return (
+      <Routes>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
         </Route>
       </Routes>
     );

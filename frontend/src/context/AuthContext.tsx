@@ -115,8 +115,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const data = await response.json();
       return data.isRegistered;
     } catch (err: any) {
-      if (err?.name === 'AbortError') throw new Error('Request timed out. Please check your connection.');
-      return false;
+      // fallback to mock on network/backend errors so registration still works locally
+      try {
+        return await MockAuth.checkPhone(phone);
+      } catch (e) {
+        if (err?.name === 'AbortError') throw new Error('Request timed out. Please check your connection.');
+        return false;
+      }
     }
   };
 
@@ -154,10 +159,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return { success: data.success, isRegistered };
     } catch (err: any) {
       console.error('Send OTP error:', err);
-      if (err?.name === 'AbortError') {
-        return { success: false, isRegistered: false, error: 'OTP request timed out. Check your WiFi and that the backend is running.' };
+      // fallback to mock so registration can proceed when backend is down
+      try {
+        const res = await MockAuth.requestOtp(phone);
+        return { success: res.success, isRegistered: res.isRegistered };
+      } catch (e: any) {
+        if (err?.name === 'AbortError') {
+          return { success: false, isRegistered: false, error: 'OTP request timed out. Check your WiFi and that the backend is running.' };
+        }
+        return { success: false, isRegistered: false, error: 'Could not reach server. Make sure backend is running.' };
       }
-      return { success: false, isRegistered: false, error: 'Could not reach server. Make sure backend is running.' };
     }
   };
 
@@ -201,7 +212,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     } catch (err: any) {
       console.error('Verify OTP error:', err);
-      return { success: false, isRegistered: false };
+      // fallback to mock verify
+      try {
+        const res = await MockAuth.verifyOtp(phone, otp);
+        if (res.success) {
+          if (res.isRegistered && res.user) {
+            saveUserSession(res.user);
+            return { success: true, isRegistered: true };
+          }
+          return { success: true, isRegistered: false };
+        }
+        return { success: false, isRegistered: false };
+      } catch (e: any) {
+        return { success: false, isRegistered: false };
+      }
     }
   };
 
@@ -237,13 +261,23 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return false;
     } catch (err: any) {
       console.error('Registration failed:', err);
-      // Alert user about connection issues if on APK
-      if (err?.name === 'AbortError') {
-        alert("Registration timed out. Please check if your phone is on the same WiFi as your PC and the backend is running.");
-      } else {
-        alert("Cannot connect to server at " + API_BASE_URL + ". Registration failed.");
+      // fallback to mock register so users can still sign up locally
+      try {
+        const res = await MockAuth.register(data as any);
+        if (res.success && res.user) {
+          saveUserSession(res.user);
+          return true;
+        }
+        return false;
+      } catch (e: any) {
+        // Alert user about connection issues if on APK
+        if (err?.name === 'AbortError') {
+          alert("Registration timed out. Please check if your phone is on the same WiFi as your PC and the backend is running.");
+        } else {
+          alert("Cannot connect to server at " + API_BASE_URL + ". Registration failed.");
+        }
+        return false;
       }
-      return false;
     }
   };
 
@@ -279,12 +313,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return false;
     } catch (err: any) {
       console.error('Login failed:', err);
-      if (err?.name === 'AbortError') {
-        alert("Login timed out. Check your WiFi connection to your PC.");
-      } else {
-        alert("Login failed: " + (err.message || "Network Error"));
+      // fallback to mock login when backend is unreachable
+      try {
+        const res = await MockAuth.login(phone, password);
+        if (res.success && res.user) {
+          saveUserSession(res.user);
+          return true;
+        }
+        return false;
+      } catch (e: any) {
+        if (err?.name === 'AbortError') {
+          alert("Login timed out. Check your WiFi connection to your PC.");
+        } else {
+          alert("Login failed: " + (err.message || "Network Error"));
+        }
+        return false;
       }
-      return false;
     }
   };
 

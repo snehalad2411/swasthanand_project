@@ -53,6 +53,12 @@ const Header: React.FC<HeaderProps> = ({ onOpenCart, onOpenLogin, onOpenRegister
               <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-amber-600 group-hover:w-full transition-all duration-300"></span>
             </Link>
           )}
+          {isAuthenticated && user?.role === 'ADMIN' && (
+            <Link to="/admin" className="text-emerald-700 hover:text-emerald-800 font-extrabold transition-all relative group flex items-center gap-1">
+              Admin Portal
+              <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-emerald-600 group-hover:w-full transition-all duration-300"></span>
+            </Link>
+          )}
         </div>
 
         <div className="flex items-center gap-1 md:gap-3">
@@ -82,6 +88,15 @@ const Header: React.FC<HeaderProps> = ({ onOpenCart, onOpenLogin, onOpenRegister
                   title="Dealer Portal"
                 >
                   <span className="text-[9px] font-black uppercase px-2 py-0.5 bg-amber-100 rounded text-amber-800">Dealer</span>
+                </Link>
+              )}
+              {isAuthenticated && user?.role === 'ADMIN' && (
+                <Link 
+                  to="/admin" 
+                  className="p-1 md:p-2 text-emerald-700 hover:bg-emerald-50 rounded-full transition-all flex items-center"
+                  title="Admin Portal"
+                >
+                  <span className="text-[9px] font-black uppercase px-2 py-0.5 bg-emerald-100 rounded text-emerald-800">Admin</span>
                 </Link>
               )}
               <button
